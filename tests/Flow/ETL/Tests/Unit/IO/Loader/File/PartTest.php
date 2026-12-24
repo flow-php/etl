@@ -111,6 +111,49 @@ final class PartTest extends FlowTestCase
         );
     }
 
+    /**
+     * @param list<string> $expected
+     */
+    #[TestWith([
+        'file:///orders.jsonl',
+        'file:///orders.jsonl',
+        ['file:///orders.jsonl', 'file:///orders-????????????????.jsonl'],
+    ])]
+    #[TestWith(['file:///00000.jsonl', 'file:///{part}.jsonl', ['file:///*.jsonl']])]
+    public function test_stale_files_in_the_root_are_globbed_in_the_root(
+        string $file,
+        string $destination,
+        array $expected,
+    ): void {
+        static::assertSame($expected, array_map(
+            static fn(Path $glob): string => $glob->uri(),
+            Part::stale(path($file), path($destination)),
+        ));
+    }
+
+    public function test_beside_a_file_in_the_root_stays_in_the_root(): void
+    {
+        static::assertSame(
+            'file:///orders-1a2b3c4d5e6f7a8b.jsonl',
+            new Part(0, 1, '1a2b3c4d5e6f7a8b', true)->beside(path('file:///orders.jsonl'))->uri(),
+        );
+    }
+
+    public function test_an_appended_sibling_keeps_the_case_of_the_extension(): void
+    {
+        static::assertSame(
+            'memory://out/orders-1a2b3c4d5e6f7a8b.JSONL',
+            new Part(0, 1, '1a2b3c4d5e6f7a8b', true)->beside(path('memory://out/orders.JSONL'))->uri(),
+        );
+        static::assertSame(
+            ['memory://out/orders.JSONL', 'memory://out/orders-????????????????.JSONL'],
+            array_map(
+                static fn(Path $glob): string => $glob->uri(),
+                Part::stale(path('memory://out/orders.JSONL'), path('memory://out/orders.JSONL')),
+            ),
+        );
+    }
+
     public function test_refuse_reserved_throws_for_a_part_column(): void
     {
         $this->expectException(InvalidArgumentException::class);
